@@ -1,0 +1,36 @@
+{
+  "name": "romaneo-erp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ERP para una planta frigorífica: caja, pedidos, stock por lote, trazabilidad, temperaturas, POES y HACCP.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "demo": "npm run build && npm start",
+    "start": "node --disable-warning=ExperimentalWarning server/index.ts",
+    "dev:api": "node --disable-warning=ExperimentalWarning --watch server/index.ts",
+    "dev:web": "vite",
+    "build": "vite build",
+    "seed": "node --disable-warning=ExperimentalWarning server/seed.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test \"tests/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@hono/node-server": "^2.2.0",
+    "hono": "^5.0.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

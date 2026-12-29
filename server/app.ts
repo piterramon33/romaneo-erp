@@ -1,10 +1,12 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { streamSSE } from 'hono/streaming'
 import { REGISTERS } from '../shared/demo.ts'
 import { can, ROLES, type Permission, type Role } from '../shared/permissions.ts'
 import { hashPassword, login, logout, sessionUser, type User } from './auth.ts'
 import { RuleError, type Store } from './db.ts'
+import type { Demo } from './demo.ts'
 import { dashboard } from './domain/dashboard.ts'
 import * as plant from './domain/plant.ts'
 import * as quality from './domain/quality.ts'
@@ -17,7 +19,7 @@ const METHODS = ['efectivo', 'debito', 'credito', 'transferencia'] as const
 const ROLE_KEYS = Object.keys(ROLES) as Role[]
 const COOKIE = 'romaneo_session'
 
-export function createApp(s: Store) {
+export function createApp(s: Store, demo: Demo | null = null) {
   const app = new Hono<Env>()
   const listeners = new Set<() => void>()
   /** Avisa a todos los puestos conectados que hay datos nuevos. */
@@ -31,6 +33,13 @@ export function createApp(s: Store) {
 
   const api = new Hono<Env>()
 
+  api.use(bodyLimit({ maxSize: 100_000, onError: () => { throw new RuleError('Los datos enviados son demasiado grandes.', 400) } }))
+  // Los datos cambian todo el tiempo: ningún proxy del camino tiene que guardarlos.
+  api.use(async (c, next) => {
+    c.header('Cache-Control', 'no-store')
+    await next()
+  })
+
   // Las escrituras solo aceptan JSON: un formulario de otro sitio no puede dispararlas.
   api.use(async (c, next) => {
     if (c.req.method !== 'GET' && !c.req.header('content-type')?.startsWith('application/json')) {
@@ -41,13 +50,17 @@ export function createApp(s: Store) {
 
   api.post('/login', async (c) => {
     const body = await input(c)
-    const { token, user } = login(s, body.text('username', 'el usuario', 60), body.text('password', 'la contraseña', 200))
+    const { token, user } = login(s, body.text('username', 'el usuario', 60), body.text('password', 'la contraseña', 200),
+      // En la demo la clave es pública y las cuentas compartidas: bloquear una dejaría afuera a los demás.
+      demo === null)
     setCookie(c, COOKIE, token, {
       httpOnly: true, sameSite: 'Strict', path: '/', maxAge: 12 * 3600, secure: process.env.COOKIE_SECURE === '1',
     })
     s.audit(user.id, 'Ingreso', user.username)
     return c.json(user)
   })
+
+  api.get('/demo', (c) => c.json(demo))
 
   /** Quién está ingresado, o null. No es un error consultarlo sin sesión. */
   api.get('/me', (c) => c.json(sessionUser(s, getCookie(c, COOKIE)) ?? null))
@@ -66,19 +79,26 @@ export function createApp(s: Store) {
     return c.json({ ok: true })
   })
 
-  api.get('/events', (c) => streamSSE(c, async (stream) => {
-    const notify = () => void stream.writeSSE({ event: 'cambio', data: '1' })
-    listeners.add(notify)
-    stream.onAbort(() => { listeners.delete(notify) })
-    while (!stream.aborted) {
-      await stream.writeSSE({ event: 'latido', data: '1' })
-      await stream.sleep(25_000)
-    }
-    listeners.delete(notify)
-  }))
+  api.get('/events', (c) => {
+    c.header('X-Accel-Buffering', 'no') // Que el proxy del hosting no demore los avisos.
+    return streamSSE(c, async (stream) => {
+      const notify = () => void stream.writeSSE({ event: 'cambio', data: '1' })
+      listeners.add(notify)
+      stream.onAbort(() => { listeners.delete(notify) })
+      while (!stream.aborted) {
+        await stream.writeSSE({ event: 'latido', data: '1' })
+        await stream.sleep(25_000)
+      }
+      listeners.delete(notify)
+    })
+  })
 
   const need = (permission: Permission): MiddlewareHandler<Env> => async (c, next) => {
     if (!can(c.get('user').role, permission)) throw new RuleError('Tu rol no tiene permiso para esta acción.', 403)
+    await next()
+  }
+  const ownAccounts: MiddlewareHandler<Env> = async (_c, next) => {
+    if (demo) throw new RuleError('En la demo pública las cuentas no se pueden cambiar.', 403)
     await next()
   }
   const me = (c: Context<Env>) => c.get('user').id
@@ -287,7 +307,7 @@ export function createApp(s: Store) {
 
   // ---------------------------------------------------------------- Personal y auditoría
   api.get('/users', need('personal.ver'), (c) => c.json(s.all('SELECT id, name, username, role, sector, active FROM users ORDER BY active DESC, role, name')))
-  api.post('/users', need('personal.editar'), async (c) => {
+  api.post('/users', need('personal.editar'), ownAccounts, async (c) => {
     const b = await input(c)
     const name = b.text('name', 'el nombre', 120)
     const username = b.text('username', 'el usuario', 60).toLowerCase()
@@ -302,7 +322,7 @@ export function createApp(s: Store) {
     })
     return c.json({ id })
   })
-  api.post('/users/:id', need('personal.editar'), async (c) => {
+  api.post('/users/:id', need('personal.editar'), ownAccounts, async (c) => {
     const b = await input(c)
     const id = param(c)
     if (id === me(c)) throw new RuleError('No podés cambiar tu propio rol ni desactivarte.')

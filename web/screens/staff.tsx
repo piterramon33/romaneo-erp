@@ -11,7 +11,8 @@ export function Staff() {
   const from = useApi<StaffUser[]>('/users')
   const [role, setRole] = useState<Role | ''>('')
   const [editing, setEditing] = useState<StaffUser | 'nuevo' | null>(null)
-  const canEdit = useCan()('personal.editar')
+  const demo = useApi<object | null>('/demo').data
+  const canEdit = useCan()('personal.editar') && demo === null
   const me = useUser()
   return (
     <Page title="Personal" lead="El rol decide qué secciones ve cada persona y qué puede registrar." actions={canEdit && <Button kind="primary" onClick={() => setEditing('nuevo')}>Agregar persona</Button>}>

@@ -54,6 +54,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .who .button { margin-top: .5rem; }
 .menu-toggle { display: none; }
 .main { min-width: 0; padding: 1.7rem clamp(1rem, 2.4vw, 2.3rem) 4rem; }
+.demo-note { margin: -1.7rem calc(-1 * clamp(1rem, 2.4vw, 2.3rem)) 1.4rem; padding: .5rem clamp(1rem, 2.4vw, 2.3rem); background: var(--ink-wash); border-bottom: 1px solid var(--line); font-size: .92rem; }
 .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: .8rem 1.5rem; margin-bottom: 1.3rem; }
 .page-head p { max-width: 68ch; margin-top: .3rem; color: var(--steel-soft); }
 .actions, .form-actions, .row-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
@@ -289,7 +290,7 @@ details[open] > summary { margin-bottom: .8rem; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 @media print {
   :root { background: #fff; }
-  .side, .actions, .toaster, .button, .search, .no-print { display: none !important; }
+  .side, .demo-note, .actions, .toaster, .button, .search, .no-print { display: none !important; }
   .shell { display: block; }
   .main { padding: 0; }
   .panel { break-inside: avoid; }

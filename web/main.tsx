@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/archivo/wdth.css'
 import './styles.css'
 import { can, ROLES, type Permission } from '../shared/permissions.ts'
+import { time } from './format.ts'
 import { connectLive, get, post, setSessionLostHandler, useApi } from './api.ts'
 import { Cashier } from './screens/cashier.tsx'
 import { DashboardScreen } from './screens/dashboard.tsx'
@@ -52,6 +53,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
   const [path, param] = useRoute()
   const [open, setOpen] = useState(false)
   const section = ALL.find((s) => s.path === path)
+  const demo = useApi<{ resetsAt: string } | null>('/demo').data
   const incidents = useApi<Incident[]>(allowed('haccp.ver') ? '/incidents' : null)
   const pending = incidents.data?.filter((i) => !i.closed_at).length ?? 0
   useEffect(() => connectLive(), [])
@@ -80,6 +82,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
         <div className="who"><strong>{user.name}</strong><span>{ROLES[user.role]}</span><br /><Button onClick={onLogout}>Salir</Button></div>
       </div>
       <main className="main">
+        {demo && <p className="demo-note">Demo pública: compartís los datos con otros visitantes y vuelven a empezar a las {time(demo.resetsAt)} (hora argentina).</p>}
         {!section ? <Problem>Esa sección no existe. Elegí una del menú.</Problem>
           : !can(user.role, section.permission) ? <Problem>Tu rol no tiene acceso a {section.name}.</Problem>
           : <section.screen key={section.path} />}

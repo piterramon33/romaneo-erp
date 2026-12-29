@@ -24,11 +24,11 @@ const DUMMY_HASH = hashPassword(randomBytes(8).toString('hex'))
 
 const attempts = new Map<string, { count: number; until: number }>()
 
-export function login(s: Store, username: string, password: string): { token: string; user: User } {
+export function login(s: Store, username: string, password: string, limitAttempts = true): { token: string; user: User } {
   const key = username.toLowerCase()
   const now = s.now().getTime()
   const seen = attempts.get(key)
-  if (seen && seen.until > now && seen.count >= 8) {
+  if (limitAttempts && seen && seen.until > now && seen.count >= 8) {
     throw new RuleError('Demasiados intentos. Esperá unos minutos y probá de nuevo.', 403)
   }
   const row = s.get('SELECT * FROM users WHERE username = ? AND active = 1', key)

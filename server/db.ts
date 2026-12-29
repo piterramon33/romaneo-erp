@@ -12,7 +12,7 @@ export class RuleError extends Error {
 
 /** Base de datos más reloj. El reloj se puede reemplazar en los tests y en la carga de datos. */
 export class Store {
-  readonly db: DatabaseSync
+  db: DatabaseSync
   now: () => Date
   private depth = 0
 
@@ -58,6 +58,16 @@ export class Store {
     } finally {
       this.depth--
     }
+  }
+
+  /** Pasa a usar los datos de otra base ya cargada, sin cerrar las sesiones abiertas. */
+  replaceWith(fresh: Store): void {
+    for (const row of this.all<{ token_hash: string; user_id: number; expires_at: string }>('SELECT * FROM sessions')) {
+      fresh.run('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', row.token_hash, row.user_id, row.expires_at)
+    }
+    const old = this.db
+    this.db = fresh.db
+    old.close()
   }
 
   nowIso(): string {

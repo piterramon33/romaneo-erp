@@ -2,6 +2,8 @@
 
 An ERP for a meat processing plant with about 40 people on staff. It covers the counter, the sales team, stock by lot, production, traceability, cold rooms, sanitation (POES) and HACCP, and treats them as one system instead of separate modules.
 
+**Live demo: https://romaneo.pedromramon.com** (pick a role on the first screen; data is shared between visitors and starts over every two hours)
+
 *Romaneo* is the weigh-in sheet used in Argentine slaughterhouses, where every carcass is listed with its number and weight. The interface is in Spanish because the people using it would be.
 
 ![Recalling one poultry delivery blocks the six lots made from it](docs/retiro.jpg)
@@ -80,8 +82,10 @@ npm run dev:web    # client on :5173 with hot reload
 
 Settings are environment variables: `PORT`, `HOST` (`0.0.0.0` to reach it from other machines), `DB_FILE`, `COOKIE_SECURE=1` behind HTTPS, and `SENSORS=off` to stop the simulated sensors.
 
+`DEMO=1` turns on the public demo mode: the database lives in memory and is reloaded every two hours, and accounts cannot be changed. Hosts that only accept a `.js` entry file can start `server.js`.
+
 ## Limits
 
-This is a portfolio project. The company, people, customers and prices are invented. Temperature and process limits are illustrative and do not replace a plant's own HACCP plan or its regulator's requirements. The scale and temperature sensors are simulated, there is no electronic invoicing, and the demo passwords are public, so do not expose it to the internet as is.
+This is a portfolio project. The company, people, customers and prices are invented. Temperature and process limits are illustrative and do not replace a plant's own HACCP plan or its regulator's requirements. The scale and temperature sensors are simulated, there is no electronic invoicing, and the demo passwords are public, so only put it on the internet with `DEMO=1`.
 
 MIT licensed.

@@ -33,6 +33,8 @@ export function createApp(s: Store, demo: Demo | null = null) {
 
   const api = new Hono<Env>()
 
+  if (demo) api.use(async (_c, next) => { demo.sync(); await next() })
+
   api.use(bodyLimit({ maxSize: 100_000, onError: () => { throw new RuleError('Los datos enviados son demasiado grandes.', 400) } }))
   // Los datos cambian todo el tiempo: ningún proxy del camino tiene que guardarlos.
   api.use(async (c, next) => {
@@ -60,7 +62,7 @@ export function createApp(s: Store, demo: Demo | null = null) {
     return c.json(user)
   })
 
-  api.get('/demo', (c) => c.json(demo))
+  api.get('/demo', (c) => c.json(demo && { resetsAt: demo.resetsAt }))
 
   /** Quién está ingresado, o null. No es un error consultarlo sin sesión. */
   api.get('/me', (c) => c.json(sessionUser(s, getCookie(c, COOKIE)) ?? null))

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { before, test } from 'node:test'
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '../shared/demo.ts'
 import { createApp } from '../server/app.ts'
 import { Store } from '../server/db.ts'
-import { resetDemo } from '../server/demo.ts'
+import { openDemo } from '../server/demo.ts'
 import { dashboard } from '../server/domain/dashboard.ts'
 import { seed } from '../server/seed.ts'
 
@@ -110,27 +113,53 @@ test('desactivar a una persona corta su sesión', async () => {
   assert.equal((await call('produccion', '/dashboard')).status, 401)
 })
 
-test('la demo pública protege las cuentas y se reinicia sin cerrar sesiones', async () => {
-  const store = new Store(':memory:', () => new Date('2026-03-12T18:30:00Z'))
-  seed(store)
-  const publicApp = createApp(store, { resetsAt: '2026-03-12T20:30:00Z' }).app
-  const send = (path: string, body?: unknown, cookie = '') => publicApp.request(`/api${path}`, {
-    method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', cookie }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  for (let i = 0; i < 9; i++) await send('/login', { username: 'admin', password: 'mal' })
-  const login = await send('/login', { username: 'admin', password: DEMO_PASSWORD })
-  assert.equal(login.status, 200)
-  const cookie = login.headers.get('set-cookie')!.split(';')[0]!
-  assert.equal((await send('/users/9', { role: 'admin', active: false }, cookie)).status, 403)
-  assert.equal((await send('/users', { name: 'x' }, cookie)).status, 403)
-  assert.equal((await send('/login', { username: 'x'.repeat(200_000), password: 'x' })).status, 400)
+test('la demo pública resiste apagados y varias copias, protege las cuentas y se reinicia', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'romaneo-'))
+  let now = new Date('2026-03-12T18:30:00Z')
+  const stores: Store[] = []
+  const launch = () => {
+    const { store, demo } = openDemo(dir, () => now)
+    stores.push(store)
+    const copy = createApp(store, demo).app
+    return {
+      store,
+      send: (path: string, body?: unknown, cookie = '') => copy.request(`/api${path}`, {
+        method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', cookie }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+    }
+  }
+  try {
+    const [a, b] = [launch(), launch()]
+    for (let i = 0; i < 9; i++) await a.send('/login', { username: 'admin', password: 'mal' })
+    const login = await a.send('/login', { username: 'admin', password: DEMO_PASSWORD })
+    assert.equal(login.status, 200)
+    const cookie = login.headers.get('set-cookie')!.split(';')[0]!
+    assert.equal((await a.send('/users/9', { role: 'admin', active: false }, cookie)).status, 403)
+    assert.equal((await a.send('/users', { name: 'x' }, cookie)).status, 403)
+    assert.equal((await a.send('/login', { username: 'x'.repeat(200_000), password: 'x' })).status, 400)
+    assert.deepEqual(await json(a.send('/demo')), { resetsAt: '2026-03-12T20:00:00.000Z' })
 
-  const customer = { name: 'Texto de un visitante', taxId: '1', address: 'x', channel: 'carniceria' }
-  assert.equal((await send('/customers', customer, cookie)).status, 200)
-  assert.match(await (await send('/customers', undefined, cookie)).text(), /Texto de un visitante/)
-  resetDemo(store)
-  const after = await send('/customers', undefined, cookie)
-  assert.equal(after.status, 200)
-  assert.equal(after.headers.get('cache-control'), 'no-store')
-  assert.doesNotMatch(await after.text(), /Texto de un visitante/)
+    // La otra copia reconoce la sesión, ve los mismos datos y se entera del cambio.
+    const seen = b.store.outsideVersion()
+    assert.equal((await a.send('/customers', { name: 'Texto de un visitante', taxId: '1', address: 'x', channel: 'carniceria' }, cookie)).status, 200)
+    assert.notEqual(b.store.outsideVersion(), seen)
+    const other = await b.send('/customers', undefined, cookie)
+    assert.equal(other.headers.get('cache-control'), 'no-store')
+    assert.match(await other.text(), /Texto de un visitante/)
+
+    // Una copia recién encendida sigue donde se dejó.
+    const c = launch()
+    assert.match(await (await c.send('/customers', undefined, cookie)).text(), /Texto de un visitante/)
+
+    // Al empezar otro tramo los datos vuelven a cero en todas, sin cerrar la sesión.
+    now = new Date('2026-03-12T20:00:01Z')
+    for (const copy of [a, b, c, launch()]) {
+      const after = await copy.send('/customers', undefined, cookie)
+      assert.equal(after.status, 200)
+      assert.doesNotMatch(await after.text(), /Texto de un visitante/)
+    }
+  } finally {
+    for (const store of stores) store.db.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

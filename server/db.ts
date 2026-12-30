@@ -19,7 +19,7 @@ export class Store {
   constructor(path: string, now: () => Date = () => new Date()) {
     this.db = new DatabaseSync(path)
     this.now = now
-    this.db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;')
+    this.db.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;')
     if (!this.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'")) {
       this.db.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'))
     }
@@ -60,14 +60,22 @@ export class Store {
     }
   }
 
-  /** Pasa a usar los datos de otra base ya cargada, sin cerrar las sesiones abiertas. */
-  replaceWith(fresh: Store): void {
-    for (const row of this.all<{ token_hash: string; user_id: number; expires_at: string }>('SELECT * FROM sessions')) {
-      fresh.run('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', row.token_hash, row.user_id, row.expires_at)
-    }
+  /** Pasa a usar otra base ya abierta. */
+  switchTo(other: Store): void {
     const old = this.db
-    this.db = fresh.db
+    this.db = other.db
     old.close()
+  }
+
+  copySessions(from: Store): void {
+    for (const row of from.all<{ token_hash: string; user_id: number; expires_at: string }>('SELECT * FROM sessions')) {
+      this.run('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', row.token_hash, row.user_id, row.expires_at)
+    }
+  }
+
+  /** Cambia cuando otro proceso escribió en la misma base. Las escrituras propias no lo mueven. */
+  outsideVersion(): number {
+    return this.get<{ data_version: number }>('PRAGMA data_version')!.data_version
   }
 
   nowIso(): string {

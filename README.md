@@ -82,7 +82,7 @@ npm run dev:web    # client on :5173 with hot reload
 
 Settings are environment variables: `PORT`, `HOST` (`0.0.0.0` to reach it from other machines), `DB_FILE`, `COOKIE_SECURE=1` behind HTTPS, and `SENSORS=off` to stop the simulated sensors.
 
-`DEMO=1` turns on the public demo mode: the database lives in memory and is reloaded every two hours, and accounts cannot be changed. Hosts that only accept a `.js` entry file can start `server.js`.
+`DEMO=1` turns on the public demo mode: data starts over every two hours, accounts cannot be changed, and several copies of the app can share the same data (kept in `DEMO_DIR`, by default `~/.romaneo-demo`). Hosts that only accept a `.js` entry file can start `server.js`.
 
 ## Limits
 

@@ -36,9 +36,11 @@ function summary(t: Trace): string {
   const customers = new Set(t.orders.filter((o) => o.status === 'despachado').map((o) => o.customer))
   const tickets = new Set(t.sales.map((s) => s.id))
   const became = t.descendants.length > 0 ? ` Este lote dio origen a ${plural(t.descendants.length, 'lote más', 'lotes más')}.` : ''
-  const reached = customers.size + tickets.size > 0
-    ? ` Esa carne llegó a ${plural(customers.size, 'cliente', 'clientes')} y a ${plural(tickets.size, 'ticket', 'tickets')} de mostrador.`
-    : ' Todavía no salió de la planta.'
+  const places = [
+    ...(customers.size > 0 ? [plural(customers.size, 'cliente', 'clientes')] : []),
+    ...(tickets.size > 0 ? [`${plural(tickets.size, 'ticket', 'tickets')} de mostrador`] : []),
+  ]
+  const reached = places.length > 0 ? ` Esa carne llegó a ${places.join(' y a ')}.` : ' Todavía no salió de la planta.'
   const left = t.lot.stock_g + t.descendants.reduce((sum, l) => sum + l.stock_g, 0)
   const inPlant = left === 0 ? ' No queda nada en planta.' : ` En planta quedan ${kgShort(left)}${t.descendants.length > 0 ? ', contando lo elaborado con él' : ''}.`
   return `La carne vino de ${origins.join(' y ') || 'un origen sin registrar'}.${became}${reached}${inPlant}`

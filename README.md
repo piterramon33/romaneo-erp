@@ -6,7 +6,7 @@ An ERP for a meat processing plant with about 40 people on staff. It covers the 
 
 *Romaneo* is the weigh-in sheet used in Argentine slaughterhouses, where every carcass is listed with its number and weight. The interface is in Spanish because the people using it would be.
 
-![Recalling one poultry delivery blocks the six lots made from it](docs/retiro.jpg)
+![A sale at the till, traced back to its suppliers, then a recall that blocks every lot made from the same carcass](docs/recorrido.gif)
 
 ## Run it
 
@@ -30,7 +30,7 @@ Open http://localhost:3000 and pick a role. The first start loads two weeks of d
 | | |
 |---|---|
 | ![Dashboard](docs/tablero.jpg) | ![Till](docs/caja.jpg) |
-| ![Cold rooms](docs/temperaturas.jpg) | ![Sign in](docs/ingreso.jpg) |
+| ![Cold rooms](docs/temperaturas.jpg) | ![Recall](docs/retiro.jpg) |
 
 ## What is inside
 
